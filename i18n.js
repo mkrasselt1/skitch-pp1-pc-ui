@@ -169,6 +169,14 @@ const TEXTS = {
         'tl.change': 'Fadenwechsel ({time})',
         'tl.block': 'Farbe {i}{name}: {n} Stiche',
         'tl.total': '≈ {time} gesamt, {c} Farbe(n)',
+        'paint.fill': '🪣 Füllen',
+        'paint.fill.title': 'Fülleimer: Klick in die Vorschau färbt einen Bereich in der gewählten Farbe',
+        'paint.color.title': 'Füllfarbe wählen',
+        'paint.all': 'alle Bereiche dieser Farbe',
+        'paint.reset': '↺ Originalfarben',
+        'paint.reset.title': 'Farben aus der Datei wiederherstellen',
+        'paint.hint': 'Klick: Bereich färben · Shift-Klick: alle Bereiche mit derselben Farbe · Rechtsklick: Farbe aufnehmen · Esc: beenden',
+        'paint.swatch.title': 'Klicken, um die Farbe zu ändern',
     },
 
     en: {
@@ -334,6 +342,14 @@ const TEXTS = {
         'tl.change': 'Thread change ({time})',
         'tl.block': 'Colour {i}{name}: {n} stitches',
         'tl.total': '≈ {time} in total, {c} colour(s)',
+        'paint.fill': '🪣 Fill',
+        'paint.fill.title': 'Paint bucket: click in the preview to colour an area with the chosen colour',
+        'paint.color.title': 'Choose fill colour',
+        'paint.all': 'all areas with this colour',
+        'paint.reset': '↺ Original colours',
+        'paint.reset.title': 'Restore the colours from the file',
+        'paint.hint': 'Click: colour area · Shift-click: all areas with the same colour · Right-click: pick colour · Esc: done',
+        'paint.swatch.title': 'Click to change the colour',
     },
 
     fr: {
@@ -499,6 +515,14 @@ const TEXTS = {
         'tl.change': 'Changement de fil ({time})',
         'tl.block': 'Couleur {i}{name} : {n} points',
         'tl.total': '≈ {time} au total, {c} couleur(s)',
+        'paint.fill': '🪣 Remplir',
+        'paint.fill.title': 'Pot de peinture : cliquez dans l’aperçu pour colorer une zone avec la couleur choisie',
+        'paint.color.title': 'Choisir la couleur de remplissage',
+        'paint.all': 'toutes les zones de cette couleur',
+        'paint.reset': '↺ Couleurs d’origine',
+        'paint.reset.title': 'Rétablir les couleurs du fichier',
+        'paint.hint': 'Clic : colorer la zone · Maj-clic : toutes les zones de même couleur · Clic droit : prélever la couleur · Échap : terminer',
+        'paint.swatch.title': 'Cliquez pour changer la couleur',
     },
 
     es: {
@@ -664,6 +688,14 @@ const TEXTS = {
         'tl.change': 'Cambio de hilo ({time})',
         'tl.block': 'Color {i}{name}: {n} puntadas',
         'tl.total': '≈ {time} en total, {c} color(es)',
+        'paint.fill': '🪣 Rellenar',
+        'paint.fill.title': 'Bote de pintura: haz clic en la vista previa para colorear una zona con el color elegido',
+        'paint.color.title': 'Elegir color de relleno',
+        'paint.all': 'todas las zonas de este color',
+        'paint.reset': '↺ Colores originales',
+        'paint.reset.title': 'Restaurar los colores del archivo',
+        'paint.hint': 'Clic: colorear zona · Mayús-clic: todas las zonas del mismo color · Clic derecho: tomar color · Esc: terminar',
+        'paint.swatch.title': 'Haz clic para cambiar el color',
     },
 };
 

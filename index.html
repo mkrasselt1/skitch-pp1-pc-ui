@@ -87,8 +87,16 @@
                         <div><span class="stat-label" data-i18n="stat.remaining">Verbleibend</span><span id="statRemaining">–</span></div>
                     </div>
                 </div>
+                <div class="paint-bar">
+                    <button class="btn small needs-file" id="fillBtn" data-i18n="paint.fill" data-i18n-title="paint.fill.title" disabled>🪣 Füllen</button>
+                    <input type="color" id="fillColor" value="#d62828" data-i18n-title="paint.color.title">
+                    <div class="palette" id="palette"></div>
+                    <label class="paint-all"><input type="checkbox" id="fillAll"> <span data-i18n="paint.all">alle Bereiche dieser Farbe</span></label>
+                    <button class="btn small needs-file" id="resetColorsBtn" data-i18n="paint.reset" data-i18n-title="paint.reset.title" disabled>↺ Originalfarben</button>
+                </div>
                 <div class="canvas-wrap">
                     <canvas id="previewCanvas"></canvas>
+                    <p class="hint paint-hint" id="paintHint" hidden data-i18n="paint.hint">Klick: Bereich färben · Shift-Klick: alle Bereiche mit derselben Farbe · Rechtsklick: Farbe aufnehmen · Esc: beenden</p>
                     <div class="empty" id="previewEmpty" data-i18n="preview.empty">Noch keine Datei geladen</div>
                 </div>
                 <div class="progress"><div class="progress-fill" id="progressFill"></div></div>
@@ -128,6 +136,8 @@
             </div>
         </section>
     </main>
+
+    <input type="color" id="blockColorPicker" class="offscreen" tabindex="-1" aria-hidden="true">
 
     <!-- Geräteauswahl für die Desktop-App (im Browser zeigt Chrome einen eigenen Dialog) -->
     <dialog id="deviceDialog">

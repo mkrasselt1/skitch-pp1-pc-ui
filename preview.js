@@ -19,6 +19,8 @@ let view = null;    // { scale, ox, oy, ghost }
 let sim = null;     // Intervall-Handle der Simulation
 let pinned = false;  // Nutzer hat eine Stelle gewählt: Maschinenstand überschreibt die Anzeige nicht
 let machineDone = null; // letzter von der Maschine gemeldeter Stich (umgerechnet)
+let paintMode = false;  // Fülleimer aktiv: Klick in die Vorschau färbt Bereiche um
+let hover = null;       // Set der Blöcke unter dem Mauszeiger (nur im Füllmodus)
 
 // ---------- Datenmodell ----------
 
@@ -28,7 +30,8 @@ function buildModel(pattern) {
     let lastThread = null;
     for (const [run, thread] of pattern.getAsStitchblock()) {
         if (thread !== lastThread) {
-            blocks.push({ color: thread.hexColor(), name: thread.description || '', start: steps.length, count: 0 });
+            const color = thread.hexColor().toLowerCase();
+            blocks.push({ color, origColor: color, name: thread.description || '', start: steps.length, count: 0 });
             lastThread = thread;
         }
         run.forEach(([x, y], i) => steps.push({ x, y, penUp: i === 0, block: blocks.length - 1 }));
@@ -122,6 +125,21 @@ function render() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (!model || !view) return;
 
+    ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    if (paintMode) {
+        // Füllmodus: ganzes Motif in voller Farbe, Bereiche unter dem Zeiger hervorgehoben
+        ctx.globalAlpha = hover ? 0.3 : 1;
+        strokeSteps(ctx, 0, model.steps.length, view.scale, view.ox, view.oy);
+        ctx.globalAlpha = 1;
+        if (hover) {
+            for (const i of hover) {
+                const b = model.blocks[i];
+                strokeSteps(ctx, b.start, b.start + b.count, view.scale, view.ox, view.oy);
+            }
+        }
+        return;
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(view.ghost, 0, 0);
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
     strokeSteps(ctx, 0, done, view.scale, view.ox, view.oy);
@@ -167,6 +185,7 @@ function setProgress(n) {
 
 // Vom Nutzer gewählte Stelle: bleibt stehen, bis "Live anzeigen" oder ein erfolgreicher Sprung
 function userSet(n) {
+    if (paintMode) setPaintMode(false);
     pinned = true;
     setProgress(n);
 }
@@ -222,14 +241,12 @@ function buildTimeline() {
         seg.className = 'tl-seg';
         seg.style.background = b.color;
         seg.style.width = `${((b.count * timing().stitchSec) / total) * 100}%`;
-        seg.title = t('tl.block', { i: i + 1, name: b.name ? ` (${b.name})` : '', n: b.count });
+        seg.title = t('tl.block', { i: i + 1, name: ` (${blockLabel(b)})`, n: b.count });
         track.append(seg);
 
         const start = timeAt(b.start) + (i > 0 ? changeSec : 0);
         const tr = document.createElement('tr');
-        const swatch = document.createElement('span');
-        swatch.className = 'swatch';
-        swatch.style.background = b.color;
+        const swatch = colorSwatch(i);
         const cells = [String(i + 1), '', fmtNumber(b.count), fmt(start), fmt(b.count * timing().stitchSec)];
         for (const text of cells) {
             const td = document.createElement('td');
@@ -237,9 +254,12 @@ function buildTimeline() {
             tr.append(td);
         }
         tr.children[1].prepend(swatch);
-        tr.children[1].append(b.name || b.color);
+        tr.children[1].append(blockLabel(b));
         tr.style.cursor = 'pointer';
-        tr.addEventListener('click', () => userSet(b.start));
+        tr.addEventListener('click', () => {
+            if (paintMode) fillBlocks(i, false);
+            else userSet(b.start);
+        });
         table.append(tr);
     });
 
@@ -292,6 +312,7 @@ function toggleSimulation() {
         stopSimulation();
         return;
     }
+    if (paintMode) setPaintMode(false);
     if (done >= model.steps.length) setProgress(0);
     $('simBtn').textContent = t('sim.stop');
     pinned = true;
@@ -334,6 +355,10 @@ $('nextColorBtn').addEventListener('click', () => stepColor(1));
 
 document.addEventListener('keydown', (e) => {
     if (!model || e.target.closest?.('input, textarea, select')) return;
+    if (e.key === 'Escape' && paintMode) {
+        setPaintMode(false);
+        return;
+    }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault();
         step((e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 10 : 1));
@@ -358,17 +383,234 @@ function renderFileInfo(file) {
         l.textContent = t(key);
         row.append(l, value);
         if (key === 'file.colors') {
-            for (const b of model.blocks) {
-                const sw = document.createElement('span');
-                sw.className = 'swatch';
-                sw.style.background = b.color;
-                sw.title = b.name || b.color;
-                row.append(sw);
-            }
+            model.blocks.forEach((b, i) => row.append(colorSwatch(i)));
         }
         info.append(row);
     }
 }
+
+// ---------- Farben ändern (Fülleimer) ----------
+
+// Gängige Garnfarben für die Schnellauswahl
+const PALETTE = [
+    '#ffffff', '#000000', '#9ca3af', '#4b5563', '#d62828', '#8b1e1e', '#f15bb5', '#ffafcc',
+    '#f77f00', '#fcbf49', '#fff3b0', '#8ac926', '#2a9d50', '#1b4332', '#4cc9f0', '#1d4ed8',
+    '#14213d', '#7b2cbf', '#7f5539', '#e9d8a6',
+];
+
+// Anzeigename eines Blocks: geänderte Farben als Hex-Wert, sonst Garnname der Datei
+const blockLabel = (b) => (b.color !== b.origColor || !b.name ? b.color.toUpperCase() : b.name);
+
+function colorSwatch(i) {
+    const b = model.blocks[i];
+    const sw = document.createElement('span');
+    sw.className = 'swatch editable';
+    sw.style.background = b.color;
+    sw.title = `${blockLabel(b)} · ${t('paint.swatch.title')}`;
+    sw.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openBlockPicker(i);
+    });
+    return sw;
+}
+
+// Gespeicherte Farben je Datei (Name + Größe), damit sie beim nächsten Öffnen wieder da sind
+const colorKey = (file) => `pp1.colors:${file.name}:${file.size}`;
+
+function loadColors(file) {
+    try {
+        const saved = JSON.parse(localStorage.getItem(colorKey(file)) || 'null');
+        if (!Array.isArray(saved) || saved.length !== model.blocks.length) return;
+        saved.forEach((c, i) => {
+            if (typeof c === 'string' && /^#[0-9a-f]{6}$/.test(c)) model.blocks[i].color = c;
+        });
+    } catch {
+        // kaputter oder nicht lesbarer Speicher: Originalfarben
+    }
+}
+
+function saveColors() {
+    const file = window.currentFile;
+    if (!file) return;
+    const changed = model.blocks.some((b) => b.color !== b.origColor);
+    try {
+        if (changed) localStorage.setItem(colorKey(file), JSON.stringify(model.blocks.map((b) => (b.color !== b.origColor ? b.color : null))));
+        else localStorage.removeItem(colorKey(file));
+    } catch {
+        // nicht speicherbar: gilt nur bis zum Neuladen
+    }
+}
+
+function updateResetButton() {
+    $('resetColorsBtn').disabled = !model || model.blocks.every((b) => b.color === b.origColor);
+}
+
+// Nach jeder Farbänderung: Vorschau, Zeitstrahl, Tabelle und Dateiinfo neu aufbauen
+function colorsChanged() {
+    saveColors();
+    updateResetButton();
+    fit();
+    buildTimeline();
+    renderFileInfo(window.currentFile);
+    setProgress(done);
+}
+
+// Blöcke, die gefärbt werden: nur der getroffene oder alle mit derselben (aktuellen) Farbe
+function targetBlocks(i, invert) {
+    const all = $('fillAll').checked !== invert;
+    if (!all) return new Set([i]);
+    const c = model.blocks[i].color;
+    return new Set(model.blocks.flatMap((b, k) => (b.color === c ? [k] : [])));
+}
+
+function fillBlocks(i, invert) {
+    const color = $('fillColor').value.toLowerCase();
+    let changed = false;
+    for (const k of targetBlocks(i, invert)) {
+        if (model.blocks[k].color !== color) {
+            model.blocks[k].color = color;
+            changed = true;
+        }
+    }
+    if (changed) colorsChanged();
+}
+
+function setFillColor(color) {
+    $('fillColor').value = color;
+    for (const btn of $('palette').children) btn.classList.toggle('selected', btn.dataset.color === color.toLowerCase());
+}
+
+function setPaintMode(on) {
+    paintMode = on && !!model;
+    hover = null;
+    $('fillBtn').classList.toggle('active', paintMode);
+    $('paintHint').hidden = !paintMode;
+    canvas.parentElement.classList.toggle('painting', paintMode);
+    if (paintMode && sim) stopSimulation();
+    render();
+}
+
+// Bildschirmpunkt -> Block des obersten Stichs darunter (später gestickt = liegt oben), sonst null
+function blockAt(clientX, clientY) {
+    if (!model || !view) return null;
+    const rect = canvas.getBoundingClientRect();
+    const px = (clientX - rect.left - view.ox) / view.scale;
+    const py = (clientY - rect.top - view.oy) / view.scale;
+    const tol = Math.max(THREAD_WIDTH / 2, 5 / view.scale);
+    const tol2 = tol * tol;
+    const steps = model.steps;
+    let hit = null;
+    let nearest = null;
+    let nearestD = (3 * tol) ** 2;
+    for (let i = 0; i < steps.length; i++) {
+        const s = steps[i];
+        const p = i > 0 ? steps[i - 1] : null;
+        let d;
+        if (!p || s.penUp || p.block !== s.block) {
+            d = (px - s.x) ** 2 + (py - s.y) ** 2;
+        } else {
+            // Abstand zur Strecke p -> s
+            const dx = s.x - p.x;
+            const dy = s.y - p.y;
+            const len = dx * dx + dy * dy;
+            const u = len ? Math.max(0, Math.min(1, ((px - p.x) * dx + (py - p.y) * dy) / len)) : 0;
+            d = (px - p.x - u * dx) ** 2 + (py - p.y - u * dy) ** 2;
+        }
+        if (d <= tol2) hit = s.block;
+        if (d < nearestD) {
+            nearestD = d;
+            nearest = s.block;
+        }
+    }
+    return hit ?? nearest;
+}
+
+let hoverFrame = 0;
+canvas.addEventListener('mousemove', (e) => {
+    if (!paintMode) return;
+    const { clientX, clientY, shiftKey } = e;
+    cancelAnimationFrame(hoverFrame);
+    hoverFrame = requestAnimationFrame(() => {
+        const i = blockAt(clientX, clientY);
+        const next = i === null ? null : targetBlocks(i, shiftKey);
+        const same = next && hover && next.size === hover.size && [...next].every((k) => hover.has(k));
+        if (same || (!next && !hover)) return;
+        hover = next;
+        render();
+    });
+});
+
+canvas.addEventListener('mouseleave', () => {
+    cancelAnimationFrame(hoverFrame);
+    if (!hover) return;
+    hover = null;
+    render();
+});
+
+canvas.addEventListener('click', (e) => {
+    if (!paintMode) return;
+    const i = blockAt(e.clientX, e.clientY);
+    if (i === null) return;
+    fillBlocks(i, e.shiftKey);
+    hover = targetBlocks(i, e.shiftKey);
+    render();
+});
+
+// Rechtsklick im Füllmodus: Farbe aus der Vorschau aufnehmen (Pipette)
+canvas.addEventListener('contextmenu', (e) => {
+    if (!paintMode) return;
+    e.preventDefault();
+    const i = blockAt(e.clientX, e.clientY);
+    if (i !== null) setFillColor(model.blocks[i].color);
+});
+
+// Farbwähler für einen einzelnen Block (Klick auf ein Farbfeld in Tabelle oder Dateiinfo)
+let pickerBlock = -1;
+function openBlockPicker(i) {
+    const picker = $('blockColorPicker');
+    pickerBlock = i;
+    picker.value = model.blocks[i].color;
+    if (picker.showPicker) {
+        try {
+            picker.showPicker();
+            return;
+        } catch {
+            // ältere Browser: auf click() ausweichen
+        }
+    }
+    picker.click();
+}
+
+$('blockColorPicker').addEventListener('input', (e) => {
+    if (!model || pickerBlock < 0) return;
+    model.blocks[pickerBlock].color = e.target.value.toLowerCase();
+    colorsChanged();
+});
+
+for (const color of PALETTE) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.style.background = color;
+    btn.dataset.color = color;
+    btn.title = color.toUpperCase();
+    btn.addEventListener('click', () => {
+        setFillColor(color);
+        if (model && !paintMode) setPaintMode(true);
+    });
+    $('palette').append(btn);
+}
+setFillColor($('fillColor').value);
+
+$('fillColor').addEventListener('input', (e) => {
+    setFillColor(e.target.value);
+    if (model && !paintMode) setPaintMode(true);
+});
+$('fillBtn').addEventListener('click', () => setPaintMode(!paintMode));
+$('resetColorsBtn').addEventListener('click', () => {
+    if (!model) return;
+    for (const b of model.blocks) b.color = b.origColor;
+    colorsChanged();
+});
 
 // ---------- Datei laden ----------
 
@@ -386,6 +628,8 @@ async function showPreview(file) {
         if (next.steps.length === 0) throw new Error(t('file.noStitches'));
         if (sim) stopSimulation();
         model = next;
+        hover = null;
+        loadColors(file);
 
         const { minX, maxX, minY, maxY } = model.extents;
         const widthMm = (maxX - minX) / UNITS_PER_MM;
@@ -399,6 +643,8 @@ async function showPreview(file) {
         $('stepInput').max = model.steps.length;
         $('stepInput').disabled = false;
         $('simBtn').disabled = false;
+        $('fillBtn').disabled = false;
+        updateResetButton();
 
         window.currentFile = file;
         window.currentPattern = pattern;

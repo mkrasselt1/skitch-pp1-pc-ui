@@ -219,3 +219,42 @@ dialog h2 { margin: 0 0 6px; font-size: 16px; }
 .estimate-settings { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 12px; }
 .estimate-settings label { display: flex; align-items: center; gap: 6px; color: var(--muted); }
 .estimate-settings input { width: 80px; }
+
+/* Farbwerkzeug (Fülleimer) */
+.paint-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+#fillColor { width: 34px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; }
+.palette { display: flex; flex-wrap: wrap; gap: 3px; }
+.palette button {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 1px solid rgba(0,0,0,.25);
+    border-radius: 4px;
+    cursor: pointer;
+}
+.palette button.selected { outline: 2px solid var(--accent); outline-offset: 1px; }
+.paint-all { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.paint-hint {
+    position: absolute;
+    left: 50%;
+    bottom: 8px;
+    transform: translateX(-50%);
+    margin: 0;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: rgba(255,255,255,.9);
+    border: 1px solid var(--line);
+    width: max-content;
+    max-width: calc(100% - 16px);
+    text-align: center;
+    pointer-events: none;
+}
+.paint-hint[hidden] { display: none; }
+.paint-bar { margin-top: 4px; }
+.canvas-wrap.painting canvas {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ctext x='0' y='20' font-size='20'%3E%F0%9F%AA%A3%3C/text%3E%3C/svg%3E") 3 21, crosshair;
+}
+.blocks .swatch.editable, .file-info .swatch.editable { cursor: pointer; }
+.blocks .swatch.editable:hover, .file-info .swatch.editable:hover { outline: 2px solid var(--accent); outline-offset: 1px; }
+.offscreen { position: fixed; left: -100px; top: 0; width: 1px; height: 1px; opacity: 0; }
